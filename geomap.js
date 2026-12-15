@@ -1,13 +1,33 @@
-// Lab 7: Geomaps
-// Follow the lab instructions. Start with Activity 1.1: load ./topo.json with d3.json().
+Promise.all([
+    d3.json("./topo.json"),
+    d3.csv("./us-state-capitals.csv"),
+    d3.csv("./State Populations.csv")
+    ]).then((data) => {
 
-d3.json("./topo.json").then((data) => {
+    const topology = data[0];
+    const cities = data[1];
+    const states = data[2];
+
+    console.log(topology);
+    console.log(cities);
+    console.log(states);
 
     const topo = topojson.feature(
-        data, data.objects.states
+        topology, topology.objects.states
     );
 
-    console.log(topo);
+    const stateDictionary = new Map();
+
+    states.forEach((state) => {
+        stateDictionary.set(
+            state.State,
+            +state.Population
+        );
+    });
+
+    const blues = d3.scaleSequential()
+        .domain(d3.extent(stateDictionary.values()))
+        .range(["white", "steelblue"]);
 
     const projection = d3.geoAlbersUsa()
         .scale(1000)
@@ -25,8 +45,36 @@ d3.json("./topo.json").then((data) => {
         .data(topo.features)
         .join("path")
         .attr("d", path)
-        .attr("fill", "whitesmoke")
+        .attr("fill", (d) => {
+            const population = stateDictionary.get(
+                d.properties.name
+            );
+
+            return blues(population);
+        })
         .attr("stroke", "black")
         .attr("stroke-width", "1px");
+
+    svg.append("g")
+        .selectAll("circle")
+        .data(cities)
+        .join("circle")
+        .attr("cx", (d) => {
+            return projection([
+                +d.longitude,
+                +d.latitude
+            ])[0];
+        })
+        .attr("cy", (d) => {
+            return projection([
+                +d.longitude,
+                +d.latitude
+            ])[1];
+        })
+        .attr("r", 4)
+        .attr("fill", "indianred")
+        .attr("stroke", "black")
+        .attr("stroke-width", 0.5)
+        .attr("opacity", 0.8);
 
 });
